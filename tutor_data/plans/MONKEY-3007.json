@@ -429,7 +429,7 @@
       ],
       "mechanic_rationale": "five_tasks and symbol_calc demand multi-step reasoning; text_task and find_unknown mix topics into real problems, exactly the synthesis this lesson needs.",
       "assessment_focus": "Watch which strand slows the child down — that flags the topic to revisit next. Confidence and independent multi-step working are the mastery signals.",
-      "status": "pending"
+      "status": "done"
     }
   ]
 }
