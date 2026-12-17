@@ -2496,6 +2496,46 @@ function buildHtml(
     return Array.from(set);
   }
 
+  async function syncStartingBalanceFromServer(){
+    const code = LESSON.meta?.student_code;
+    if(!code) return;
+    try{
+      const res = await fetch(lessonApiBase() + "/api/child/fetch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ childCode: code }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if(!res.ok || !data.ok || !data.child) return;
+      const child = data.child;
+      const coins = Number(child.coins);
+      if(Number.isFinite(coins)){
+        state.totalCoins = coins;
+        const cl = $("coinsLabel"); if(cl) cl.textContent = String(state.totalCoins);
+        const sc = $("shopCoins"); if(sc) sc.textContent = String(state.totalCoins);
+      }
+      const dbLevel = Number(child.level);
+      if(Number.isFinite(dbLevel)) state.dbLevel = dbLevel;
+      if(Array.isArray(child.inventory)){
+        for(const raw of child.inventory){
+          const key = resolveArtifactKey(raw);
+          if(!key) continue;
+          if(state.earnedArtifacts.some((a) => a && a.key === key)) continue;
+          const shopItem = SHOP_ITEM_BY_NORM[normKey(key)] || null;
+          state.earnedArtifacts.push({
+            key,
+            name: shopItem?.name || titleFromKey(key),
+            image: shopItem?.img || artifactPathByKey(key),
+            description: "Owned before this lesson.",
+          });
+        }
+      }
+      state.startingBalanceSynced = true;
+    } catch(e){
+      console.warn("child/fetch", e);
+    }
+  }
+
   async function syncLessonProgressToServer(){
     const code = LESSON.meta?.student_code;
     if(!code || state.profileSynced) return;
@@ -2503,7 +2543,7 @@ function buildHtml(
     const payload = {
       code,
       finalCoins: state.totalCoins,
-      newLevel: startLevel + 1,
+      newLevel: Math.max(startLevel + 1, Number(state.dbLevel ?? 0)),
       inventory: collectInventorySlugsForSync(),
     };
     try{
@@ -6145,6 +6185,7 @@ function buildHtml(
 
   setupPlayerAvatar();
   $("coinsLabel").textContent = String(state.totalCoins);
+  syncStartingBalanceFromServer();
   $("introBg").decoding = "async";
   $("introBg").src = "assets/backgrounds/story_back.webp";
   showIntroScreen();
